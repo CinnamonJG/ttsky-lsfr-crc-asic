@@ -16,6 +16,8 @@ The project focuses on RTL development, functional verification, synthesis, phys
 
 ## Development Roadmap
 
+## Development Roadmap
+
 - [x] Implement and verify an 8-bit shift register
 - [x] Implement a maximal-length Fibonacci LFSR
 - [x] Verify all 255 nonzero states
@@ -23,12 +25,16 @@ The project focuses on RTL development, functional verification, synthesis, phys
 - [x] Implement cocotb reference-model verification
 - [x] Generate baseline GDSII layout
 - [x] Review timing, DRC, and LVS results
-- [ ] Implement Galois LFSR architecture
-- [ ] Implement shared-bus command interface
-- [ ] Add configurable seed and polynomial registers
+- [x] Implement and verify Galois LFSR architecture
+- [x] Implement parallel seed loading and shift enable
+- [x] Verify zero-seed protection and control priority
+- [ ] Implement runtime-configurable feedback polynomial
 - [ ] Implement CRC-8 functionality
+- [ ] Implement shared-bus command interface
+- [ ] Integrate configurable engine with Tiny Tapeout
 - [ ] Verify configurable operations and standard CRC test vectors
-- [ ] Harden final design and compare implementation metrics
+- [ ] Harden final design and verify physical design checks
+- [ ] Compare baseline and final physical implementation metrics
 
 ## Current Implementation
 
