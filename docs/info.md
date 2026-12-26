@@ -9,35 +9,56 @@ You can also include images in this folder and reference them in the markdown. E
 
 ## How it works
 
-This design implements an 8-bit Fibonacci Linear Feedback
-Shift Register (LFSR) with XOR feedback taps at bits 7, 5,
-4, and 3.
+This project implements a configurable 8-bit Galois LFSR
+and serial CRC-8 hardware engine using a shared datapath.
 
-The register uses a synchronous active-low reset that
-initializes its state to 0x01.
+An 8-bit state register and an 8-bit configurable polynomial
+register support both pseudo-random sequence generation
+and CRC calculation.
 
-After reset is released, the LFSR advances on each rising
-clock edge and generates a maximal-length sequence of
-255 unique nonzero states.
+The command decoder uses three command bits and a shared
+8-bit data bus to control the engine.
 
-The current register state is available on uo_out[7:0].
+### Command Interface
+
+| Command | Operation | Data |
+|---|---|---|
+| 000 | Hold state | Unused |
+| 001 | Load LFSR seed | 8-bit seed |
+| 010 | Initialize CRC | 8-bit initial value |
+| 011 | Load polynomial | 8-bit polynomial |
+| 100 | Advance LFSR | Unused |
+| 101 | Process CRC bit | Data bit 0 |
+| 110 | Reserved | Unused |
+| 111 | Reserved | Unused |
+
+Commands execute on rising clock edges when ena is high.
+The synchronous active-low reset initializes the state
+to 0x01 and the polynomial to 0x1D.
+
+Even polynomial masks are rejected. Zero seeds are
+protected in LFSR mode but permitted in CRC mode.
 
 ## How to test
 
-1. Apply a 10 MHz clock.
-2. Assert rst_n low for at least one rising clock edge.
-3. Confirm the output is 0x01.
-4. Release reset.
-5. Verify the initial sequence:
-   01, 02, 04, 08, 11, 23, 47, 8E, 1C (hexadecimal).
-6. Confirm that the register returns to 0x01 after
-   255 clock cycles following reset.
+### LFSR operation
 
-Automated cocotb verification checks every state against
-a Python reference model and detects zero states and
-premature repetition.
+1. Reset the design.
+2. Load polynomial 0x1D using command 011.
+3. Load seed 0x01 using command 001.
+4. Apply command 100 for 255 clock cycles.
+5. Verify that the state visits all 255 nonzero states
+   and returns to 0x01.
+
+### CRC-8 operation
+
+1. Load polynomial 0x07 using command 011.
+2. Initialize the state to 0x00 using command 010.
+3. Send the ASCII string "123456789" one bit at a time,
+   MSB first, using command 101.
+4. Verify the final output is 0xF4.
 
 ## External hardware
 
-No additional hardware is required beyond a clock source,
-reset control, and a means of observing the output pins.
+No additional peripherals are required beyond a clock,
+reset and digital interface for supplying commands and data.

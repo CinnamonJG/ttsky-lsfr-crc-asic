@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+`timescale 1ns/1ps
 `default_nettype none
 
 module tt_um_cinnamonjg_lfsr_crc (
@@ -17,15 +18,17 @@ module tt_um_cinnamonjg_lfsr_crc (
 );
 
   // All output pins must be assigned. If not used, assign to 0.
-  lfsr inst (
-    .clk(clk),
-    .rst_n(rst_n),
-    .q(uo_out)
+  lfsr_crc_ctrl inst (
+      .clk(clk),
+      .rst_n(rst_n),
+      .ena(ena),
+      .cmd(uio_in[2:0]),
+      .data_bus(ui_in),
+      .q(uo_out)
   );
   assign uio_out = 8'b0;
   assign uio_oe  = 8'b0;
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, ui_in, uio_in, 1'b0};
+  wire _unused = &{uio_in[7:3], 1'b0};
 
 endmodule
