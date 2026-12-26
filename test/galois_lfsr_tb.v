@@ -16,12 +16,17 @@ module galois_lfsr_tb;
     reg [7:0] prev_q;
     integer i;
 
+    reg [7:0] poly_in;
+    reg load_poly;
+
     galois_lfsr dut (
         .clk(clk),
         .rst_n(rst_n),
         .seed(seed),
         .load_seed(load_seed),
         .shift_en(shift_en),
+        .poly_in(poly_in),
+        .load_poly(load_poly),
         .q(q)
     );
 
@@ -32,9 +37,10 @@ module galois_lfsr_tb;
     // Galois LFSR reference model
     function [7:0] lfsr_next;
         input [7:0] state;
+        input [7:0] polynomial;
         begin
             if (state[7])
-                lfsr_next = (state << 1) ^ 8'h1D;
+                lfsr_next = (state << 1) ^ polynomial;
             else
                 lfsr_next = state << 1;
         end
@@ -48,6 +54,9 @@ module galois_lfsr_tb;
         shift_en = 1;
         rst_n = 0;
         seen = 256'b0;
+        poly_in = 8'h00;
+        load_poly = 0;
+        expected = 8'h01;
 
         $dumpfile("/tmp/galois_lfsr.vcd");
         $dumpvars(0, galois_lfsr_tb);
@@ -70,7 +79,7 @@ module galois_lfsr_tb;
 
         for (i = 1; i <= 254; i = i + 1) begin
 
-            expected = lfsr_next(expected);
+            expected = lfsr_next(expected, 8'h1D);
 
             @(posedge clk);
             #1;
@@ -252,7 +261,7 @@ module galois_lfsr_tb;
 
         for (i = 1; i <= 16; i = i + 1) begin
 
-            expected = lfsr_next(expected);
+            expected = lfsr_next(expected, 8'h1D);
 
             @(posedge clk);
             #1;
@@ -313,12 +322,254 @@ module galois_lfsr_tb;
 
 
         // ==========================================
+        // TEST 10: Polynomial configuration
+        // ==========================================
+
+        @(negedge clk);
+        seed = 8'h80;
+        load_seed = 1;
+        load_poly = 0;
+        shift_en = 0;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h80)
+            $fatal(1, "FAIL: Test 10 seed load");
+
+        @(negedge clk);
+        load_seed = 0;
+        poly_in = 8'h07;
+        load_poly = 1;
+        shift_en = 0;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h80)
+            $fatal(1, "FAIL: q changed during polynomial configuration");
+
+        @(negedge clk);
+        load_poly = 0;
+        shift_en = 1;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h07)
+            $fatal(1, "FAIL: Test 10 shift after poly 0x07, expected 07, got %h", q);
+
+        $display("PASS: Polynomial configuration");
+
+
+        // ==========================================
+        // TEST 11: Polynomial-loading priority
+        // ==========================================
+
+        @(negedge clk);
+        seed = 8'h80;
+        load_seed = 1;
+        load_poly = 0;
+        shift_en = 0;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h80)
+            $fatal(1, "FAIL: Test 11 setup seed load");
+
+        @(negedge clk);
+        poly_in = 8'h0B;
+        seed = 8'hA5;
+        load_poly = 1;
+        load_seed = 1;
+        shift_en = 1;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h80)
+            $fatal(1, "FAIL: Polynomial-loading priority");
+
+        @(negedge clk);
+
+        load_poly = 0;
+        load_seed = 0;
+        shift_en = 1;
+
+        @(posedge clk);
+        #1;
+
+        if (q !== 8'h0B)
+            $fatal(1, "FAIL: Incorrect polynomial, got %h", q);
+
+        $display("PASS: Polynomial-loading priority");
+
+        // ==========================================
+        // TEST 12: Invalid zero polynomial
+        // ==========================================
+
+        @(negedge clk);
+        seed = 8'h80;
+        load_seed = 1;
+        load_poly = 0;
+        shift_en = 0;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h80)
+            $fatal(1, "FAIL: Test 12 seed load");
+
+        @(negedge clk);
+        load_seed = 0;
+        poly_in = 8'h00;
+        load_poly = 1;
+        shift_en = 0;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h80)
+            $fatal(1, "FAIL: Test 12 state changed on zero poly");
+
+        @(negedge clk);
+        load_poly = 0;
+        shift_en = 1;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h0B)
+            $fatal(1, "FAIL: Invalid zero polynomial retained wrong poly, got %h", q);
+
+        $display("PASS: Invalid zero polynomial rejected");
+
+
+        // ==========================================
+        // TEST 13: Invalid even polynomial
+        // ==========================================
+
+        @(negedge clk);
+        seed = 8'h80;
+        load_seed = 1;
+        load_poly = 0;
+        shift_en = 0;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h80)
+            $fatal(1, "FAIL: Test 13 seed load");
+
+        @(negedge clk);
+        load_seed = 0;
+        poly_in = 8'h02;
+        load_poly = 1;
+        shift_en = 0;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h80)
+            $fatal(1, "FAIL: Test 13 state changed on even poly");
+
+        @(negedge clk);
+        load_poly = 0;
+        shift_en = 1;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h0B)
+            $fatal(1, "FAIL: Invalid even polynomial retained wrong poly, got %h", q);
+
+        $display("PASS: Invalid even polynomial rejected");
+
+
+        // ==========================================
+        // TEST 14: Circular shift polynomial
+        // ==========================================
+
+        @(negedge clk);
+        poly_in = 8'h01;
+        load_poly = 1;
+        load_seed = 0;
+        shift_en = 0;
+
+        @(posedge clk);
+        #1;
+
+        @(negedge clk);
+        seed = 8'h01;
+        load_poly = 0;
+        load_seed = 1;
+        shift_en = 0;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h01)
+            $fatal(1, "FAIL: Test 14 seed load");
+
+        @(negedge clk);
+        load_seed = 0;
+        load_poly = 0;
+        shift_en = 1;
+
+        expected = 8'h01;
+
+        for (i = 1; i <= 8; i = i + 1) begin
+
+            expected = lfsr_next(expected, 8'h01);
+
+            @(posedge clk);
+            #1;
+
+            if (q !== expected)
+                $fatal(1, "FAIL: Circular shift at cycle %0d", i);
+
+        end
+
+        if (q !== 8'h01)
+            $fatal(1, "FAIL: Incorrect circular shift period");
+
+        $display("PASS: Circular shift polynomial");
+
+
+        // ==========================================
+        // TEST 15: Polynomial reset
+        // ==========================================
+
+        @(negedge clk);
+        poly_in = 8'h07;
+        load_poly = 1;
+        load_seed = 0;
+        shift_en = 0;
+        rst_n = 0;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h01)
+            $fatal(1, "FAIL: Test 15 reset state");
+
+        @(negedge clk);
+        rst_n = 1;
+        load_poly = 0;
+        seed = 8'h80;
+        load_seed = 1;
+        shift_en = 0;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h80)
+            $fatal(1, "FAIL: Test 15 seed load");
+
+        @(negedge clk);
+        load_seed = 0;
+        shift_en = 1;
+
+        @(posedge clk);
+        #1;
+        if (q !== 8'h1D)
+            $fatal(1, "FAIL: Test 15 polynomial reset, expected 1D, got %h", q);
+
+        $display("PASS: Polynomial reset");
+
+
+        // ==========================================
         // All tests complete
         // ==========================================
 
-        $display("----------------------------------------");
-        $display("PASS: All Galois LFSR tests completed");
-        $display("----------------------------------------");
+        $display("PASS: All 15 Galois LFSR tests passed");
 
         $finish;
 
