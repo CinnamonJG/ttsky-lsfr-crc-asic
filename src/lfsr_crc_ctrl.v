@@ -28,7 +28,10 @@ module lfsr_crc_ctrl (
     always @(*) begin
 
         // TODO 1: Set default control signals to zero
-
+        load_seed = 1'b0;
+        load_poly = 1'b0;
+        shift_en = 1'b0;
+        crc_mode = 1'b0;
 
         if (ena) begin
 
@@ -36,6 +39,27 @@ module lfsr_crc_ctrl (
 
                 // TODO 2: Decode each command
                 // using the truth table above
+                CMD_LFSR_SEED: begin
+                    load_seed = 1'b1;
+                end
+
+                CMD_CRC_INIT: begin
+                    load_seed = 1'b1;
+                    crc_mode = 1'b1;
+                end
+
+                CMD_LOAD_POLY: begin
+                    load_poly = 1'b1;
+                end
+
+                CMD_LFSR_STEP: begin
+                    shift_en = 1'b1;
+                end
+
+                CMD_CRC_STEP: begin
+                    shift_en = 1'b1;
+                    crc_mode = 1'b1;
+                end
 
                 default: begin
                     // Hold state
@@ -51,5 +75,18 @@ module lfsr_crc_ctrl (
     // Connect the decoded control signals
     // Use data_bus for both seed and poly_in
     // Use data_bus[0] for data_in
+
+    galois_lfsr dut (
+        .clk(clk),
+        .rst_n(rst_n),
+        .seed(data_bus),
+        .load_seed(load_seed),
+        .shift_en(shift_en),
+        .poly_in(data_bus),
+        .load_poly(load_poly),
+        .q(q),
+        .crc_mode(crc_mode),
+        .data_in(data_bus[0])
+    );
 
 endmodule
