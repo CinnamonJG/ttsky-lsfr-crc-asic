@@ -12,45 +12,55 @@ module galois_lfsr (
     input wire [7:0] poly_in,
     input wire load_poly,
 
+    input wire crc_mode,
+    input wire data_in,
+
     output reg [7:0] q
 );
 
     reg [7:0] poly;
+    wire feedback;
+
+    //shared feedback equation
+    assign feedback = q[7] ^ (crc_mode & data_in);
 
     always @(posedge clk) begin
 
-        // TODO 1: Reset both q and poly
+        //Reset both registers
+        //Unchanged from previous implementation
         if (!rst_n) begin
             poly <= 8'h1D;
             q <= 8'h01;
         end
-
-        // TODO 2: Load polynomial if load_poly is asserted
-        // Only accept masks with bit 0 equal to 1
+        // Polynomial loading
+        // Unchanged from previous implementation
         else if (load_poly == 1) begin
             if (poly_in[0] == 1)
-                poly = poly_in;
+                poly <= poly_in;
         end
-
-        // TODO 3: Load seed with zero-seed protection
+        // Seed loading
+        // Allow zero seed only in CRC mode
         else if (load_seed == 1) begin
-            if (seed == 8'h00)
+            if (!crc_mode && seed == 8'h00)
                 q <= 8'h01;
             else
                 q <= seed;
         end
-            
-        // TODO 4: Advance the Galois LFSR
-        // Use the polynomial register instead of
-        // the original POLY constant
-        else if (shift_en == 1) begin
-            if (q[7])
+
+        // Shift enable
+        // Handle zero-state recovery in LFSR mode
+        // Use feedback instead of q[7] for the XOR condition
+        else if (shift_en) begin
+            if (!crc_mode && q == 8'h00)
+                q <= 8'h01;
+            else if (feedback)
                 q <= (q << 1) ^ poly;
             else
                 q <= q << 1;
-        end 
+        end
 
-        // TODO 5: Otherwise retain both registers
+
+        // Otherwise retain both registers
 
     end
 

@@ -15,9 +15,17 @@ module galois_lfsr_tb;
     reg [7:0] expected;
     reg [7:0] prev_q;
     integer i;
+    integer byte_idx;
 
     reg [7:0] poly_in;
     reg load_poly;
+
+    reg crc_mode;
+    reg data_in;
+
+    reg [71:0] message;
+
+    reg [7:0] crc_byte_expected [0:8];
 
     galois_lfsr dut (
         .clk(clk),
@@ -27,7 +35,9 @@ module galois_lfsr_tb;
         .shift_en(shift_en),
         .poly_in(poly_in),
         .load_poly(load_poly),
-        .q(q)
+        .q(q),
+        .crc_mode(crc_mode),
+        .data_in(data_in)
     );
 
     // 100 MHz clock
@@ -57,6 +67,18 @@ module galois_lfsr_tb;
         poly_in = 8'h00;
         load_poly = 0;
         expected = 8'h01;
+        crc_mode = 0;
+        data_in = 0;
+
+        crc_byte_expected[0] = 8'h97;
+        crc_byte_expected[1] = 8'h72;
+        crc_byte_expected[2] = 8'hC0;
+        crc_byte_expected[3] = 8'hC2;
+        crc_byte_expected[4] = 8'hCB;
+        crc_byte_expected[5] = 8'hFD;
+        crc_byte_expected[6] = 8'h78;
+        crc_byte_expected[7] = 8'hC7;
+        crc_byte_expected[8] = 8'hF4;
 
         $dumpfile("/tmp/galois_lfsr.vcd");
         $dumpvars(0, galois_lfsr_tb);
@@ -400,6 +422,7 @@ module galois_lfsr_tb;
 
         $display("PASS: Polynomial-loading priority");
 
+
         // ==========================================
         // TEST 12: Invalid zero polynomial
         // ==========================================
@@ -566,10 +589,247 @@ module galois_lfsr_tb;
 
 
         // ==========================================
+        // TEST 16: CRC zero-seed initialization
+        // ==========================================
+
+        @(negedge clk);
+
+        crc_mode = 1;
+        poly_in = 8'h07;
+        load_poly = 1;
+        load_seed = 0;
+        shift_en = 0;
+        data_in = 0;
+
+        @(posedge clk);
+        #1;
+
+        @(negedge clk);
+
+        load_poly = 0;
+        load_seed = 1;
+        seed = 8'h00;
+
+        @(posedge clk);
+        #1;
+
+        if (q !== 8'h00)
+            $fatal(1, "FAIL: CRC zero initialization");
+
+        $display("PASS: CRC zero initialization");
+
+
+        // ==========================================
+        // TEST 17: CRC shift disabled
+        // ==========================================
+
+        @(negedge clk);
+
+        crc_mode = 1;
+        load_poly = 0;
+        load_seed = 0;
+        shift_en = 0;
+        data_in = 1;
+
+        repeat (3) begin
+            @(posedge clk);
+            #1;
+            if (q !== 8'h00)
+                $fatal(1, "FAIL: CRC shift disabled modified state, got %h", q);
+        end
+
+        $display("PASS: CRC shift disabled");
+
+
+        // ==========================================
+        // TEST 18: Input a zero bit from state 0x00
+        // ==========================================
+
+        @(negedge clk);
+
+        crc_mode = 1;
+        load_poly = 0;
+        load_seed = 0;
+        shift_en = 1;
+        data_in = 0;
+
+        @(posedge clk);
+        #1;
+
+        if (q !== 8'h00)
+            $fatal(1, "FAIL: CRC zero bit from 0x00, expected 00, got %h", q);
+
+        $display("PASS: Input zero bit from 0x00");
+
+
+        // ==========================================
+        // TEST 19: Input a one bit from state 0x00
+        // ==========================================
+
+        @(negedge clk);
+
+        crc_mode = 1;
+        load_poly = 0;
+        load_seed = 0;
+        shift_en = 1;
+        data_in = 1;
+
+        @(posedge clk);
+        #1;
+
+        if (q !== 8'h07)
+            $fatal(1, "FAIL: CRC one bit from 0x00, expected 07, got %h", q);
+
+        $display("PASS: Input one bit from 0x00");
+
+
+        // ==========================================
+        // TEST 20: Standard CRC-8 test vector
+        // ==========================================
+
+        @(negedge clk);
+
+        crc_mode = 1;
+        poly_in = 8'h07;
+        load_poly = 1;
+        load_seed = 0;
+        shift_en = 0;
+        data_in = 0;
+
+        @(posedge clk);
+        #1;
+
+        @(negedge clk);
+
+        load_poly = 0;
+        load_seed = 1;
+        seed = 8'h00;
+
+        @(posedge clk);
+        #1;
+
+        if (q !== 8'h00)
+            $fatal(1, "FAIL: Test 20 seed reload");
+
+        message = "123456789";
+
+        for (byte_idx = 0; byte_idx < 9; byte_idx = byte_idx + 1) begin
+            for (i = 0; i < 8; i = i + 1) begin
+                @(negedge clk);
+
+                crc_mode = 1;
+                load_seed = 0;
+                load_poly = 0;
+                shift_en = 1;
+                data_in = message[71 - (byte_idx * 8 + i)];
+
+                @(posedge clk);
+                #1;
+            end
+
+            if (q !== crc_byte_expected[byte_idx])
+                $fatal(1, "FAIL: CRC-8 byte %0d, expected %h, got %h",
+                       byte_idx + 1, crc_byte_expected[byte_idx], q);
+        end
+
+        if (q !== 8'hF4)
+            $fatal(1, "FAIL: CRC-8, expected F4, got %h", q);
+
+        $display("PASS: CRC-8 standard test vector");
+
+
+        // ==========================================
+        // TEST 21: LFSR ignores serial data input
+        // ==========================================
+
+        @(negedge clk);
+
+        crc_mode = 0;
+        poly_in = 8'h07;
+        load_poly = 1;
+        load_seed = 0;
+        shift_en = 0;
+        data_in = 1;
+
+        @(posedge clk);
+        #1;
+
+        @(negedge clk);
+
+        load_poly = 0;
+        load_seed = 1;
+        seed = 8'h80;
+        data_in = 1;
+
+        @(posedge clk);
+        #1;
+
+        if (q !== 8'h80)
+            $fatal(1, "FAIL: Test 21 seed load");
+
+        @(negedge clk);
+
+        load_seed = 0;
+        shift_en = 1;
+        data_in = 1;
+
+        @(posedge clk);
+        #1;
+
+        expected = lfsr_next(8'h80, 8'h07);
+        if (q !== expected)
+            $fatal(1, "FAIL: LFSR did not ignore data_in, expected %h, got %h", expected, q);
+
+        $display("PASS: LFSR ignores serial data input");
+
+
+        // ==========================================
+        // TEST 22: Switch from zero-state CRC to LFSR
+        // ==========================================
+
+        @(negedge clk);
+
+        crc_mode = 1;
+        load_poly = 0;
+        load_seed = 1;
+        seed = 8'h00;
+        shift_en = 0;
+        data_in = 0;
+
+        @(posedge clk);
+        #1;
+
+        if (q !== 8'h00)
+            $fatal(1, "FAIL: Test 22 CRC zero setup");
+
+        // Switch to LFSR mode
+        @(negedge clk);
+
+        crc_mode = 0;
+        load_seed = 0;
+        load_poly = 0;
+        shift_en = 1;
+
+        @(posedge clk);
+        #1;
+
+        if (q !== 8'h01)
+            $fatal(1, "FAIL: LFSR zero-state recovery, got %h", q);
+
+        // Verify normal operation resumes
+        @(posedge clk);
+        #1;
+
+        if (q !== 8'h02)
+            $fatal(1, "FAIL: LFSR shift after recovery, got %h", q);
+
+        $display("PASS: Switch from zero-state CRC to LFSR");
+
+        // ==========================================
         // All tests complete
         // ==========================================
 
-        $display("PASS: All 15 Galois LFSR tests passed");
+        $display("PASS: All 22 CRC LFSR tests passed");
 
         $finish;
 
