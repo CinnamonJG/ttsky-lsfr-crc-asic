@@ -2,48 +2,46 @@
 
 ## Overview
 
-A configurable 8-bit Linear Feedback Shift Register (LFSR) and Cyclic Redundancy Check (CRC) hardware engine designed in Verilog using the Tiny Tapeout SKY130 RTL-to-GDSII flow.
+An 8-bit configurable Linear Feedback Shift Register (LFSR)
+and Cyclic Redundancy Check (CRC) hardware engine designed in
+Verilog and physically implemented using the Tiny Tapeout
+SKY130 RTL-to-GDSII flow.
 
-The project covers RTL design, functional verification, synthesis, physical implementation, and static timing analysis. Chip fabrication is outside the project scope.
+The project covers RTL design, functional verification,
+synthesis, placement and routing, static timing analysis,
+and physical design verification. Chip fabrication is
+outside the project scope.
 
 ## Architecture
 
-The design uses a shared Galois datapath for LFSR and serial CRC-8 operations, controlled through a three-bit command interface and an eight-bit data bus.
-
-### Features
-
+- Shared 8-bit Galois LFSR and CRC datapath
 - Runtime-configurable feedback polynomial
-- Parallel seed loading and shift enable
-- Shared LFSR and CRC-8 datapath
-- Zero-seed protection and invalid polynomial rejection
-- Tiny Tapeout integration
+- Parallel seed loading and state retention
+- LFSR zero-state protection
+- Serial CRC-8 processing
+- Shared 8-bit data bus and 3-bit command interface
+- Tiny Tapeout top-level integration
 
-### RTL Hierarchy
-
-```text
-project.v
-└── lfsr_crc_ctrl.v
-    └── galois_lfsr.v
-```
-
-The original Fibonacci LFSR is retained as a physical implementation baseline.
-
-See [docs/info.md](docs/info.md) for the command interface and operating instructions.
-
-## Functional Verification
-
-| Verification | Result |
+| Module | Function |
 |---|---|
-| Maximal-length LFSR sequence | 255 unique nonzero states |
-| Core Verilog tests | 22/22 passed |
-| Command controller verification | PASS |
-| System-level cocotb tests | 7/7 passed |
-| Randomized reference-model transactions | 5,000 passed |
-| CRC-8/SMBUS test vector | `0xF4` |
+| `galois_lfsr.v` | Configurable LFSR/CRC datapath |
+| `lfsr_crc_ctrl.v` | Command decoding and control |
+| `project.v` | Tiny Tapeout interface |
 
-Verification includes reset and control priority, configurable polynomials, mode switching, state retention, and randomized comparison against a Python reference model.
+See [interface documentation](docs/info.md) for the pinout
+and supported commands.
 
-To run the integrated simulation:
+## Verification
+
+- Verified all 255 unique nonzero LFSR states
+- Passed 22 standalone Verilog testbench checks
+- Verified CRC-8 using the standard `123456789` test vector,
+  producing `0xF4`
+- Passed seven cocotb tests, including 5,000 randomized
+  transactions against a Python reference model
+- Passed RTL and gate-level simulation
+
+Run the integrated verification suite:
 
 ```bash
 cd test
@@ -53,39 +51,55 @@ make
 
 ## Physical Implementation
 
-### Fibonacci LFSR Baseline
+The original fixed-tap Fibonacci LFSR was hardened as a
+baseline before developing the configurable Galois engine.
 
-![Fibonacci LFSR ASIC layout](docs/images/Fibonacci_LFSR_Layout.png)
+### Final ASIC Layout
 
-| Metric | Baseline Result |
-|---|---:|
-| Technology | SKY130 |
-| Tile size | 1x1 |
-| Synthesized cells | 35 |
-| Synthesized cell area | 332.82 µm² |
-| Core utilization | 4.24% |
-| Clock constraint | 50 MHz |
-| Worst setup slack | +14.255 ns |
-| Worst hold slack | +0.123 ns |
-| Estimated total power | 60.21 µW |
-| DRC / LVS errors | 0 / 0 |
-| Gate-level verification | PASS |
+![Final ASIC layout](docs/images/Final_LFSR_CRC_Layout.png)
 
-Timing and power values are tool estimates, not measured silicon results.
+### Implementation Results
 
-### Final Configurable Engine
+| Metric | Fibonacci Baseline | Final Engine |
+|---|---:|---:|
+| Technology | SKY130 | SKY130 |
+| Tile size | 1x1 | 1x1 |
+| Standard-cell area | 699.42 µm² | 1680.36 µm² |
+| Core utilization | 4.24% | 10.19% |
+| Routing length | 505 µm | 2949 µm |
+| Clock constraint | 50 MHz | 50 MHz |
+| Worst setup slack | +14.255 ns | +10.156 ns |
+| Worst hold slack | +0.123 ns | +0.110 ns |
+| Estimated internal Fmax (worst corner) | 420.32 MHz | 209.27 MHz |
+| Reported power estimate | 60.21 µW | 127.61 µW |
+| Setup/hold violations | 0 | 0 |
+| Slew/fanout/capacitance violations | 0 | 0 |
+| DRC errors | 0 | 0 |
+| LVS errors | 0 | 0 |
+| Gate-level simulation | PASS | PASS |
 
-Final physical implementation and comparison against the Fibonacci baseline are pending.
+Timing and power figures are tool estimates, not measured
+silicon performance.
+
+### Physical Design Optimization
+
+Initial physical implementation exhibited maximum transition
+violations at slow timing corners. Iterative optimization
+of repair margins, timing corners, and maximum fanout
+eliminated the remaining slew violations across all nine
+analysis corners while maintaining positive setup and hold
+slack and passing functional verification.
 
 ## Development Tools
 
-Verilog, Python, cocotb, Icarus Verilog, GTKWave, Yosys, LibreLane, OpenROAD, KLayout, SKY130 PDK, Fedora Linux, and GitHub Actions.
+- Verilog, Icarus Verilog, GTKWave
+- Python, cocotb
+- Yosys, LibreLane, OpenROAD, KLayout
+- Tiny Tapeout, SkyWater SKY130 PDK
+- Fedora Linux, Git, GitHub Actions
 
 ## Project Status
 
-- [x] Fibonacci LFSR baseline implementation
-- [x] Configurable Galois LFSR and CRC-8 design
-- [x] Command interface and Tiny Tapeout integration
-- [x] Directed and randomized functional verification
-- [ ] Final physical implementation and sign-off checks
-- [ ] Baseline and final implementation comparison
+Complete — RTL development, functional verification,
+physical implementation, and the reported timing,
+electrical, DRC and LVS checks have passed.
